@@ -10,7 +10,7 @@
 
 ## Tải về và cài
 
-1. Vào mục [**Releases**](../../releases/latest), tải tệp `GlassIsland-1.0.0.zip`.
+1. Vào mục [**Releases**](../../releases/latest), tải tệp `GlassIsland-1.0.1.zip`.
 2. Bấm chuột phải vào tệp zip, chọn **Extract All** (Giải nén tất cả).
 3. Mở thư mục vừa giải nén, bấm đúp **Cai dat.cmd**.
 
@@ -47,7 +47,7 @@ Nếu taskbar bị ẩn mà không tự hiện lại, chạy **Khoi phuc taskbar
 - Không kết nối mạng, không quảng cáo, không thu thập dữ liệu.
 - Để thay Alt + Tab, GlassIsland cần nhận tín hiệu bàn phím. Nó chỉ xử lý Alt, Tab, Shift, Esc và phím mũi tên, không lưu và không gửi đi phím nào. Xem [`src/Switcher.cs`](src/Switcher.cs).
 - Thông báo và ảnh thu nhỏ của cửa sổ chỉ nằm trong RAM.
-- `bin\log.txt` trên máy bạn ghi lại lúc khởi động, khóa và mở khóa máy, các cử chỉ và tên ứng dụng gửi thông báo, không ghi nội dung thông báo.
+- `bin\log.txt` trên máy bạn ghi lại lúc khởi động, khóa và mở khóa máy, các cử chỉ, tên ứng dụng gửi thông báo và những lúc máy bị khựng (thời gian, RAM còn trống), không ghi nội dung thông báo hay phím bạn gõ.
 
 ## Hạn chế
 

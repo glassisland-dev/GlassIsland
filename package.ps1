@@ -1,5 +1,5 @@
 # Builds the program and packs the zip for the Releases page into build\.
-param([string]$Version = '1.0.0')
+param([string]$Version = '1.0.1')
 $ErrorActionPreference = 'Stop'; $r = $PSScriptRoot
 & "$r\build.ps1"
 $t = "$r\build\GlassIsland-$Version"; if (Test-Path $t) { Remove-Item $t -Recurse -Force }
