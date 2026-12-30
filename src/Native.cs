@@ -287,23 +287,51 @@ namespace GlassIsland
         }
         public static bool HasTaskbar() { return FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null) != IntPtr.Zero; }
         public static bool TaskbarShown() { foreach (var t in Trays()) if (IsWindowVisible(t)) return true; return false; }
-        static IntPtr tray; static int beat;
-        /// <summary>Called on every poll. A restarted Explorer forgets auto-hide and then reserves the strip of a taskbar nobody can see, so that is checked too.</summary>
-        public static void KeepTaskbarHidden()
+        static IntPtr tray; static int beat, asking; static readonly object bar = new object();
+        /// <summary>
+        /// Called on every poll. A restarted Explorer forgets auto-hide and then reserves the strip of a taskbar nobody can see, so that is checked too.
+        /// Both ShowWindow and SHAppBarMessage wait for Explorer to answer. The interface must never do that: while Explorer is busy, the island and
+        /// all swipes would stand still with it. So the request is only posted, and the question is asked on another thread, one at a time.
+        /// </summary>
+        public static void KeepTaskbarHidden(bool wait = false)
         {
-            foreach (var t in Trays()) if (IsWindowVisible(t)) ShowWindow(t, 0);
-            var d = Abd(); if (d.hWnd == IntPtr.Zero || d.hWnd == tray && ++beat % 10 != 0) return; tray = d.hWnd;
-            if ((SHAppBarMessage(4, ref d).ToInt64() & 1) != 0) return;
-            d = Abd(); d.lParam = new IntPtr(1); SHAppBarMessage(0xA, ref d); Log.Write("taskbar: auto-hide was off, turned on again");
-            foreach (var t in Trays()) ShowWindow(t, 0);
+            foreach (var t in Trays()) if (IsWindowVisible(t)) { if (wait) ShowWindow(t, 0); else ShowWindowAsync(t, 0); }
+            var h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null); if (h == IntPtr.Zero || h == tray && ++beat % 10 != 0) return;
+            if (System.Threading.Interlocked.CompareExchange(ref asking, 1, 0) != 0) return; tray = h;
+            if (wait) CheckAutoHide(); else System.Threading.ThreadPool.QueueUserWorkItem(_ => CheckAutoHide());
+        }
+        static void CheckAutoHide()
+        {
+            try
+            {
+                lock (bar)
+                {
+                    if (!File.Exists(Marker)) return;      // the taskbar has been given back in the meantime
+                    var d = Abd(); if ((SHAppBarMessage(4, ref d).ToInt64() & 1) != 0) return;
+                    d = Abd(); d.lParam = new IntPtr(1); SHAppBarMessage(0xA, ref d); Log.Write("taskbar: auto-hide was off, turned on again");
+                    foreach (var t in Trays()) ShowWindow(t, 0);
+                }
+            }
+            catch (Exception e) { Log.Write("taskbar: " + e.Message); }
+            finally { System.Threading.Interlocked.Exchange(ref asking, 0); }
         }
         public static void RestoreTaskbar()
         {
-            if (!File.Exists(Marker)) return;
-            long st = 0; long.TryParse(File.ReadAllText(Marker), out st);
-            foreach (var t in Trays()) ShowWindow(t, 5);
-            var d = Abd(); d.lParam = new IntPtr(st); SHAppBarMessage(0xA, ref d);
-            File.Delete(Marker);
+            lock (bar)
+            {
+                if (!File.Exists(Marker)) return;
+                long st = 0; long.TryParse(File.ReadAllText(Marker), out st);
+                foreach (var t in Trays()) ShowWindow(t, 5);
+                var d = Abd(); d.lParam = new IntPtr(st); SHAppBarMessage(0xA, ref d);
+                File.Delete(Marker);
+            }
         }
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint t, out IntPtr r);
+        /// <summary>Asks Explorer's taskbar window for an empty answer. False if none came in time.</summary>
+        public static bool ExplorerAnswers(uint ms)
+        {
+            var h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null); IntPtr r; return h == IntPtr.Zero || SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 0, ms, out r) != IntPtr.Zero || !IsWindow(h);
+        }
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
     }
 }

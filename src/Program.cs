@@ -67,7 +67,7 @@ namespace GlassIsland
                 var w = Stopwatch.StartNew(); long seen = -1; int hid = 0;
                 while (KeepHiding && w.ElapsedMilliseconds < 90000 && (seen < 0 || w.ElapsedMilliseconds - seen < 6000))
                 {
-                    try { if (Native.HasTaskbar() && seen < 0) seen = w.ElapsedMilliseconds; if (Native.TaskbarShown()) hid++; if (seen >= 0) Native.KeepTaskbarHidden(); } catch (Exception e) { Log.Write("early hide: " + e.Message); }
+                    try { if (Native.HasTaskbar() && seen < 0) seen = w.ElapsedMilliseconds; if (Native.TaskbarShown()) hid++; if (seen >= 0) Native.KeepTaskbarHidden(true); } catch (Exception e) { Log.Write("early hide: " + e.Message); }
                     Thread.Sleep(8);
                 }
                 Log.Write(string.Format("start: ready to hide {0:0} ms after launch, taskbar found {1} ms later, hidden {2} times", up, seen, hid));
@@ -207,7 +207,7 @@ namespace GlassIsland
             Microsoft.Win32.SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == Microsoft.Win32.PowerModes.Resume) app.Dispatcher.BeginInvoke(new Action(() => { if (!locked) Settle("resume"); })); };
             pad = new Touchpad(); pad.Swiped += Swiped; pad.Follow = Follow; pad.Release = Release; pad.Pan = Pan; pad.PanEnd = PanEnd; pad.AnyLeft = () => drives.IsOpen; if (!pad.Attach(hi)) Log.Write("no raw touchpad input");
             if (cfg.ThreeFinger) WindowsSwipe.Take(); else WindowsSwipe.GiveBack();
-            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) }; t.Tick += (s, e) => Watch(); t.Start(); WaitForDesktop();
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) }; t.Tick += (s, e) => Watch(); t.Start(); WaitForDesktop(); Pulse.Start(app.Dispatcher);
         }
 
         /// <summary>The dock takes a picture of the wallpaper for its glass, so it waits until there is one. Afterwards the desktop counts as in front if no app is.</summary>
@@ -332,8 +332,8 @@ namespace GlassIsland
         // ---------- lock screen ----------
         bool locked; int unlockSeen; DispatcherTimer settle;
         /// <summary>Nothing moves behind the lock screen, so everything is where it was when the user comes back.</summary>
-        void Locked() { if (locked) return; locked = true; unlockSeen = 0; altTab.Allowed = false; altTab.Forget(); switcher.Cancel(); Side(); if (island.IsOpen) island.Collapse(); Log.Write("locked"); }
-        void Unlocked() { if (!locked) return; locked = false; altTab.Renew(); Settle("unlock"); }
+        void Locked() { if (locked) return; locked = true; unlockSeen = 0; altTab.Allowed = false; altTab.Forget(); switcher.Cancel(); Side(); if (island.IsOpen) island.Collapse(); island.Rest(true); Log.Write("locked"); }
+        void Unlocked() { if (!locked) return; locked = false; island.Rest(false); altTab.Renew(); Settle("unlock"); }
         /// <summary>Holds still while Windows rebuilds the screen, and catches the taskbar within a frame or two if Explorer brings it back. Logs what changed, for tuning.</summary>
         void Settle(string why)
         {

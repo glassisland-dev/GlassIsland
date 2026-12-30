@@ -276,7 +276,7 @@ namespace GlassIsland
             sw.To(tw); sh.To(th); stop.To(m == Mode.Tucked ? -56 : 7);
             Swap(old, m);
             fast.IsEnabled = m == Mode.Expanded || timerOn;
-            SetWave(media.Playing && (m == Mode.Media || m == Mode.Expanded));
+            SetWave(Waves);
         }
 
         /// <summary>Taken before growing, so the glass shows what is really behind it.</summary>
@@ -324,6 +324,9 @@ namespace GlassIsland
             for (int i = 0; i < 2; i++) dots[i].Fill = Ui.White(i == p ? .95 : .35);
         }
 
+        bool resting; bool Waves { get { return !resting && media.Playing && (mode == Mode.Media || mode == Mode.Expanded); } }
+        /// <summary>Behind the lock screen nobody sees the music bars, so they stand still.</summary>
+        public void Rest(bool on) { resting = on; SetWave(Waves); }
         void SetWave(bool on)
         {
             if (on == waving) return; waving = on;
@@ -345,7 +348,7 @@ namespace GlassIsland
             artGlyph1.Visibility = artGlyph2.Visibility = media.Art != null ? Visibility.Collapsed : Visibility.Visible;
             var br = new SolidColorBrush(media.Accent); foreach (var r in barRects) r.Fill = br;
             playGlyph.Text = media.Playing ? "\uE769" : "\uE768";
-            Update(); SetWave(media.Playing && (mode == Mode.Media || mode == Mode.Expanded)); if (expanded) Fast();
+            Update(); SetWave(Waves); if (expanded) Fast();
         }
 
         void VolChanged(bool outside)

@@ -74,8 +74,12 @@ namespace GlassIsland
             while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) if (m.m == 0x400) Set();
         }
         void Set() { var n = SetWindowsHookEx(13, proc, GetModuleHandle(null), 0); if (n == IntPtr.Zero) { Log.Write("alt+tab: no hook, " + Marshal.GetLastWin32Error()); return; } if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook); hook = n; }
+        static int late;
+        /// <summary>The longest a key press had to wait for this hook since the last call, in ms. Only the time, not which key.</summary>
+        public static int Late() { return Interlocked.Exchange(ref late, 0); }
         IntPtr Key(int code, IntPtr w, ref KEY k)
         {
+            if (k.time != 0) { int ms = Environment.TickCount - k.time; if (ms > late && ms < 60000) late = ms; }
             if (code == 0 && (keys.Open || k.vk == 9 || k.vk == 27))
             {
                 TabDo d; bool down = (k.flags & 0x80) == 0, mine = keys.Feed(k.vk, down, (k.flags & 0x20) != 0, Down(0x10), Down(0x11) || Down(0x5B) || Down(0x5C), Allowed, out d);
